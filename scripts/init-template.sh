@@ -20,7 +20,7 @@ OLD_ID=$(grep '^mod.id=' "$PROPS_FILE" | cut -d'=' -f2 | tr -d '\r')
 OLD_PKG="${OLD_GROUP}.${OLD_ID}"
 NEW_PKG="${NEW_GROUP}.${NEW_ID}"
 
-echo "Initializing template: ${OLD_PKG} -> ${NEW_PKG} (${NEW_NAME})"
+echo "Initializing Kotlin template: ${OLD_PKG} -> ${NEW_PKG} (${NEW_NAME})"
 
 sed -i.bak \
 	-e "s|^mod\.id=.*|mod.id=${NEW_ID}|" \
@@ -38,26 +38,28 @@ for suffix in ".mixins.json" ".accesswidener" ".official.accesswidener"; do
 done
 
 for module in common modloaders; do
-	JAVA_ROOT="$REPO_ROOT/$module/src/main/java"
-	[[ -d "$JAVA_ROOT" ]] || continue
+	for lang in kotlin java; do
+		SRC_ROOT="$REPO_ROOT/$module/src/main/$lang"
+		[[ -d "$SRC_ROOT" ]] || continue
 
-	find "$JAVA_ROOT" -name "*.java" -type f | while read -r java_file; do
-		sed -i.bak \
-			-e "s|${OLD_PKG//./\\.}|${NEW_PKG}|g" \
-			-e "s|${OLD_ID}\\$|${NEW_ID}\$|g" \
-			"$java_file"
-		rm -f "${java_file}.bak"
+		find "$SRC_ROOT" \( -name "*.kt" -o -name "*.java" \) -type f | while read -r src_file; do
+			sed -i.bak \
+				-e "s|${OLD_PKG//./\\.}|${NEW_PKG}|g" \
+				-e "s|${OLD_ID}\\$|${NEW_ID}\$|g" \
+				"$src_file"
+			rm -f "${src_file}.bak"
+		done
+
+		OLD_DIR="$SRC_ROOT/${OLD_PKG//.//}"
+		NEW_DIR="$SRC_ROOT/${NEW_PKG//.//}"
+		if [[ -d "$OLD_DIR" && "$OLD_DIR" != "$NEW_DIR" ]]; then
+			TMP_DIR="$REPO_ROOT/.tmp_pkg_move_${module}_${lang}"
+			rm -rf "$TMP_DIR"
+			mv "$OLD_DIR" "$TMP_DIR"
+			mkdir -p "$(dirname "$NEW_DIR")"
+			mv "$TMP_DIR" "$NEW_DIR"
+		fi
 	done
-
-	OLD_DIR="$JAVA_ROOT/${OLD_PKG//.//}"
-	NEW_DIR="$JAVA_ROOT/${NEW_PKG//.//}"
-	if [[ -d "$OLD_DIR" && "$OLD_DIR" != "$NEW_DIR" ]]; then
-		TMP_DIR="$REPO_ROOT/.tmp_pkg_move_${module}"
-		rm -rf "$TMP_DIR"
-		mv "$OLD_DIR" "$TMP_DIR"
-		mkdir -p "$(dirname "$NEW_DIR")"
-		mv "$TMP_DIR" "$NEW_DIR"
-	fi
 done
 
 echo "Template initialized successfully! Run './gradlew build' to verify."

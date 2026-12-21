@@ -15,7 +15,7 @@ public abstract class ExampleMixin {
 	@Inject(method = "stopServer", at = @At("HEAD"))
 	private void modtemplate$onStopServer(CallbackInfo ci) {
 		ModConfig config = ModTemplate.getConfig();
-		if (config != null && config.isDebug()) {
+		if (config != null && config.getDebug()) {
 			Constants.LOG.debug("MinecraftServer#stopServer intercepted by ExampleMixin.");
 		}
 	}

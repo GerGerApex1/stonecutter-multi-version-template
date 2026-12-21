@@ -34,4 +34,5 @@ dependencies {
 	implementation("com.gradleup.shadow:shadow-gradle-plugin:9.3.0")
 	implementation(libs.jvmdowngrader)
 	implementation(libs.architectury.loom)
+	implementation("org.jetbrains.kotlin:kotlin-gradle-plugin:${libs.versions.kotlin.jvm.get()}")
 }

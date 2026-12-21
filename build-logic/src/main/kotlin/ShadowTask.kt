@@ -79,6 +79,10 @@ object ShadowTask {
 			tasks.named<ShadowJar>("shadowJar") {
 				relocate("com.fasterxml.jackson", "$shadePrefix.fasterxml.jackson")
 				relocate("org.yaml.snakeyaml", "$shadePrefix.org.yaml.snakeyaml")
+				relocate("kotlin", "$shadePrefix.kotlin")
+				relocate("org.jetbrains.annotations", "$shadePrefix.org.jetbrains.annotations")
+				relocate("org.intellij.lang.annotations", "$shadePrefix.org.intellij.lang.annotations")
+				exclude("module-info.class", "META-INF/versions/*/module-info.class")
 				archiveClassifier.set(classifier)
 			}
 		}

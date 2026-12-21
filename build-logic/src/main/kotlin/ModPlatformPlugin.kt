@@ -4,6 +4,7 @@ import ProjectConfiguration.configureDependencies
 import ProjectConfiguration.configureIdea
 import ProjectConfiguration.configureJarTask
 import ProjectConfiguration.configureJava
+import ProjectConfiguration.configureKotlin
 import ProjectConfiguration.configureProcessResources
 import ProjectConfiguration.registerBuildAndCollectTask
 import Publishing.configurePublishing
@@ -105,6 +106,7 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 			enableMixins = enableMixins
 		)
 		configureJava(resolvedJava)
+		configureKotlin(resolvedJava)
 		registerBuildAndCollectTask(extension, "$modVersion$channelTag")
 		configurePublishing(
 			extension,

@@ -4,9 +4,10 @@ import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.TaskAction
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-	id("java")
+	alias(libs.plugins.kotlin.jvm)
 }
 
 abstract class GenerateBuildConstantsTask : DefaultTask() {
@@ -38,25 +39,23 @@ abstract class GenerateBuildConstantsTask : DefaultTask() {
 	fun generate() {
 		val pkg = "${modGroup.get()}.${modId.get()}"
 		val pkgPath = pkg.replace('.', '/')
-		val targetFile = outputDir.file("$pkgPath/BuildConstants.java").get().asFile
+		val targetFile = outputDir.file("$pkgPath/BuildConstants.kt").get().asFile
 		targetFile.parentFile.mkdirs()
 
-		fun escapeJava(value: String): String =
-			value.replace("\\", "\\\\").replace("\"", "\\\"")
+		fun escapeKotlin(value: String): String =
+			value.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$")
 
 		targetFile.writeText(
 			"""
-			package $pkg;
+			package $pkg
 
-			public final class BuildConstants {
-				public static final String MOD_ID = "${escapeJava(modId.get())}";
-				public static final String MOD_FRIENDLY_NAME = "${escapeJava(modName.get())}";
-				public static final String MOD_VERSION = "${escapeJava(modVersion.get())}";
-				public static final String MOD_AUTHOR = "${escapeJava(modAuthor.get())}";
-				public static final String MOD_DESCRIPTION = "${escapeJava(modDescription.get())}";
-				public static final String MOD_URL = "${escapeJava(modUrl.get())}";
-
-				private BuildConstants() {}
+			object BuildConstants {
+				const val MOD_ID: String = "${escapeKotlin(modId.get())}"
+				const val MOD_FRIENDLY_NAME: String = "${escapeKotlin(modName.get())}"
+				const val MOD_VERSION: String = "${escapeKotlin(modVersion.get())}"
+				const val MOD_AUTHOR: String = "${escapeKotlin(modAuthor.get())}"
+				const val MOD_DESCRIPTION: String = "${escapeKotlin(modDescription.get())}"
+				const val MOD_URL: String = "${escapeKotlin(modUrl.get())}"
 			}
 			""".trimIndent() + "\n"
 		)
@@ -73,11 +72,11 @@ val generateBuildConstants = tasks.register<GenerateBuildConstantsTask>("generat
 	modAuthor.set(providers.gradleProperty("mod.authors").orElse("YourName"))
 	modDescription.set(providers.gradleProperty("mod.description").orElse(""))
 	modUrl.set(providers.gradleProperty("mod.homepage_url").orElse("https://github.com/example/multi-version-template"))
-	outputDir.set(layout.buildDirectory.dir("generated/sources/buildConstants/java/main"))
+	outputDir.set(layout.buildDirectory.dir("generated/sources/buildConstants/kotlin/main"))
 }
 
 sourceSets.main {
-	java.srcDir(generateBuildConstants)
+	kotlin.srcDir(generateBuildConstants)
 }
 
 group = "${providers.gradleProperty("mod.group").orElse("com.example").get()}.${providers.gradleProperty("mod.id").orElse("modtemplate").get()}"
@@ -90,6 +89,12 @@ repositories {
 java {
 	sourceCompatibility = JavaVersion.VERSION_1_8
 	targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+kotlin {
+	compilerOptions {
+		jvmTarget.set(JvmTarget.JVM_1_8)
+	}
 }
 
 dependencies {

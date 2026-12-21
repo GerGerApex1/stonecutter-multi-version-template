@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Initializes this multi-version template with your mod's group, ID, display name, and author.
+    Initializes this multi-version Kotlin template with your mod's group, ID, display name, and author.
 .EXAMPLE
     .\scripts\init-template.ps1 -Group "me.yourname" -ModId "coolmod" -ModName "CoolMod" -Author "YourName"
 #>
@@ -33,7 +33,7 @@ if (-not $OldId)    { $OldId    = "modtemplate" }
 $OldPkg = "$OldGroup.$OldId"
 $NewPkg = "$Group.$ModId"
 
-Write-Host "Initializing template: $OldPkg -> $NewPkg ($ModName)" -ForegroundColor Cyan
+Write-Host "Initializing Kotlin template: $OldPkg -> $NewPkg ($ModName)" -ForegroundColor Cyan
 
 # 1. Update gradle.properties
 $UpdatedProps = $PropsLines | ForEach-Object {
@@ -55,25 +55,27 @@ foreach ($Suffix in @(".mixins.json", ".accesswidener", ".official.accesswidener
     }
 }
 
-# 3. Move Java package directories and rewrite package/import references
+# 3. Move Kotlin & Java (Mixin) package directories and rewrite package/import references
 foreach ($Module in @("common", "modloaders")) {
-    $JavaRoot = Join-Path $RepoRoot "$Module\src\main\java"
-    if (-not (Test-Path $JavaRoot)) { continue }
+    foreach ($Lang in @("kotlin", "java")) {
+        $SrcRoot = Join-Path $RepoRoot "$Module\src\main\$Lang"
+        if (-not (Test-Path $SrcRoot)) { continue }
 
-    Get-ChildItem -Path $JavaRoot -Recurse -Filter "*.java" | ForEach-Object {
-        $Content = Get-Content $_.FullName -Raw
-        $Content = $Content.Replace($OldPkg, $NewPkg).Replace("${OldId}`$", "${ModId}`$")
-        Set-Content -Path $_.FullName -Value $Content -NoNewline -Encoding UTF8
-    }
+        Get-ChildItem -Path $SrcRoot -Recurse -File | Where-Object { $_.Extension -in @(".kt", ".java") } | ForEach-Object {
+            $Content = Get-Content $_.FullName -Raw
+            $Content = $Content.Replace($OldPkg, $NewPkg).Replace("${OldId}`$", "${ModId}`$")
+            Set-Content -Path $_.FullName -Value $Content -NoNewline -Encoding UTF8
+        }
 
-    $OldDir = Join-Path $JavaRoot ($OldPkg -replace '\.', '\')
-    $NewDir = Join-Path $JavaRoot ($NewPkg -replace '\.', '\')
-    if ((Test-Path $OldDir) -and ($OldDir -ne $NewDir)) {
-        $TempDir = Join-Path $RepoRoot ".tmp_pkg_move_$Module"
-        if (Test-Path $TempDir) { Remove-Item $TempDir -Recurse -Force }
-        Move-Item -Path $OldDir -Destination $TempDir
-        New-Item -ItemType Directory -Force (Split-Path -Parent $NewDir) | Out-Null
-        Move-Item -Path $TempDir -Destination $NewDir
+        $OldDir = Join-Path $SrcRoot ($OldPkg -replace '\.', '\')
+        $NewDir = Join-Path $SrcRoot ($NewPkg -replace '\.', '\')
+        if ((Test-Path $OldDir) -and ($OldDir -ne $NewDir)) {
+            $TempDir = Join-Path $RepoRoot ".tmp_pkg_move_${Module}_${Lang}"
+            if (Test-Path $TempDir) { Remove-Item $TempDir -Recurse -Force }
+            Move-Item -Path $OldDir -Destination $TempDir
+            New-Item -ItemType Directory -Force (Split-Path -Parent $NewDir) | Out-Null
+            Move-Item -Path $TempDir -Destination $NewDir
+        }
     }
 }
 

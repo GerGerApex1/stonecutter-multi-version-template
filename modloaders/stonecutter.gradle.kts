@@ -41,14 +41,14 @@ stonecutter parameters {
 	constants.match(node.metadata.project.substringAfterLast('-'), "fabric", "neoforge", "forge")
 	filters.include("**/*.fsh", "**/*.vsh")
 
-	swaps["mod_version"] = "\"" + providers.gradleProperty("mod.version").get() + "\";"
-	swaps["mod_id"] = "\"" + providers.gradleProperty("mod.id").get() + "\";"
-	swaps["mod_name"] = "\"" + providers.gradleProperty("mod.name").get() + "\";"
-	swaps["mod_group"] = "\"" + providers.gradleProperty("mod.group").get() + "\";"
-	swaps["mod_authors"] = "\"" + providers.gradleProperty("mod.authors").get() + "\";"
-	swaps["mod_description"] = "\"" + providers.gradleProperty("mod.description").get() + "\";"
-	swaps["mod_url"] = "\"" + providers.gradleProperty("mod.homepage_url").get() + "\";"
-	swaps["minecraft"] = "\"" + node.metadata.version + "\";"
+	swaps["mod_version"] = "\"" + providers.gradleProperty("mod.version").get() + "\""
+	swaps["mod_id"] = "\"" + providers.gradleProperty("mod.id").get() + "\""
+	swaps["mod_name"] = "\"" + providers.gradleProperty("mod.name").get() + "\""
+	swaps["mod_group"] = "\"" + providers.gradleProperty("mod.group").get() + "\""
+	swaps["mod_authors"] = "\"" + providers.gradleProperty("mod.authors").get() + "\""
+	swaps["mod_description"] = "\"" + providers.gradleProperty("mod.description").get() + "\""
+	swaps["mod_url"] = "\"" + providers.gradleProperty("mod.homepage_url").get() + "\""
+	swaps["minecraft"] = "\"" + node.metadata.version + "\""
 
 	constants["legacy_forge"] = isLegacyForge
 	constants["client_enabled"] = envSetting != "server"
@@ -63,33 +63,33 @@ stonecutter parameters {
 	}
 
 	swaps["fml_deobfuscated_subscribeevent"] = when {
-		eval(current.version, ">=26.1") -> "import net.minecraftforge.eventbus.api.listener.SubscribeEvent;"
-		else -> "import net.minecraftforge.eventbus.api.SubscribeEvent;"
+		eval(current.version, ">=26.1") -> "import net.minecraftforge.eventbus.api.listener.SubscribeEvent"
+		else -> "import net.minecraftforge.eventbus.api.SubscribeEvent"
 	}
 	swaps["fml_deobfuscated_isModLoaded"] = when {
-		eval(current.version, ">=26.1") -> "return ModList.isLoaded(modId);"
-		else -> "return ModList.get().isLoaded(modId);"
+		eval(current.version, ">=26.1") -> "return ModList.isLoaded(modId)"
+		else -> "return ModList.get().isLoaded(modId)"
 	}
 	swaps["fml_deobfuscated_isDevelopmentEnvironment"] = when {
-		eval(current.version, ">=26.1") -> "return !FMLLoader.getCurrent().isProduction();"
-		else -> "return !FMLLoader.isProduction();"
+		eval(current.version, ">=26.1") -> "return !FMLLoader.getCurrent().isProduction()"
+		else -> "return !FMLLoader.isProduction()"
 	}
 	swaps["neoforge_isDevelopmentEnvironment"] = when {
-		eval(current.version, ">=26.1") -> "return !FMLLoader.getCurrent().isProduction();"
-		else -> "return !FMLLoader.isProduction();"
+		eval(current.version, ">=26.1") -> "return !FMLLoader.getCurrent().isProduction()"
+		else -> "return !FMLLoader.isProduction()"
 	}
 	swaps["neoforge_isClientEnvironment"] = when {
-		eval(current.version, ">=26.1") -> "return FMLLoader.getCurrent().getDist().isClient();"
-		else -> "return FMLLoader.getDist().isClient();"
+		eval(current.version, ">=26.1") -> "return FMLLoader.getCurrent().getDist().isClient"
+		else -> "return FMLLoader.getDist().isClient"
 	}
 	swaps["fml_serverevents"] = when {
-		eval(current.version, ">=1.18") -> "import net.minecraftforge.event.server.*;"
-		eval(current.version, "~1.17") -> "import net.minecraftforge.fmlserverevents.*;"
-		else -> "import net.minecraftforge.fml.event.server.*;"
+		eval(current.version, ">=1.18") -> "import net.minecraftforge.event.server.*"
+		eval(current.version, "~1.17") -> "import net.minecraftforge.fmlserverevents.*"
+		else -> "import net.minecraftforge.fml.event.server.*"
 	}
 	swaps["fml_serverlifecyclehooks_1_18"] = when {
-		eval(current.version, ">=1.18") -> "import net.minecraftforge.server.ServerLifecycleHooks;"
-		eval(current.version, "~1.17") -> "import net.minecraftforge.fmllegacy.server.ServerLifecycleHooks;"
-		else -> "import net.minecraftforge.fml.server.ServerLifecycleHooks;"
+		eval(current.version, ">=1.18") -> "import net.minecraftforge.server.ServerLifecycleHooks"
+		eval(current.version, "~1.17") -> "import net.minecraftforge.fmllegacy.server.ServerLifecycleHooks"
+		else -> "import net.minecraftforge.fml.server.ServerLifecycleHooks"
 	}
 }

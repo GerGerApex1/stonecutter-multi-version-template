@@ -17,6 +17,8 @@ import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.withType
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.plugins.ide.idea.model.IdeaModel
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import java.util.Locale
 
 object ProjectConfiguration {
@@ -85,8 +87,18 @@ object ProjectConfiguration {
 			targetCompatibility = requiredJava
 		}
 		tasks.withType<org.gradle.api.tasks.javadoc.Javadoc>().configureEach {
+			isFailOnError = false
 			(options as? org.gradle.external.javadoc.StandardJavadocDocletOptions)
 				?.addStringOption("Xdoclint:none", "-quiet")
+		}
+	}
+
+	fun Project.configureKotlin(requiredJava: JavaVersion) {
+		val target = JvmTarget.fromTarget(requiredJava.toString())
+		extensions.configure(KotlinJvmProjectExtension::class.java) {
+			compilerOptions {
+				jvmTarget.set(target)
+			}
 		}
 	}
 
