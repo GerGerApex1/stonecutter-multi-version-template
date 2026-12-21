@@ -1,0 +1,194 @@
+name: reusable-build
+on:
+  workflow_call:
+    outputs:
+      artifact-name:
+        description: "Name of the uploaded build artifact"
+        value: ${{ jobs.collect.outputs.artifact-name }}
+      matrix:
+        description: "Grouped build matrix JSON"
+        value: ${{ jobs.define-matrix.outputs.matrix }}
+permissions:
+  contents: read
+
+jobs:
+  define-matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.result }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - id: set-matrix
+        name: Set Grouped Matrix
+        uses: actions/github-script@v7
+        with:
+          result-encoding: string
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+
+            const propsFile = path.join(process.cwd(), 'gradle.properties');
+            const props = {};
+            if (fs.existsSync(propsFile)) {
+              for (const line of fs.readFileSync(propsFile, 'utf8').split(/\r?\n/)) {
+                const trimmed = line.trim();
+                if (!trimmed || trimmed.startsWith('#')) continue;
+                const eq = trimmed.indexOf('=');
+                if (eq > 0) {
+                  props[trimmed.slice(0, eq).trim()] = trimmed.slice(eq + 1).trim();
+                }
+              }
+            }
+
+            const propTrue = (key, def = true) =>
+              props[key] === undefined ? def : props[key].toLowerCase() === 'true';
+
+            const enableFabric = propTrue('enable.fabric');
+            const enableForge = propTrue('enable.forge');
+            const enableNeoforge = propTrue('enable.neoforge');
+            const enableLegacyForge = propTrue('enable.legacy_forge');
+            const enableModernObf = propTrue('enable.modern_obfuscated');
+            const enableDeobf = propTrue('enable.deobfuscated');
+
+            const enabledFilterRaw = (props['enabled.versions'] || '')
+              .split(/[,;\s]+/)
+              .map(s => s.trim())
+              .filter(Boolean);
+            const enabledFilter = enabledFilterRaw.length > 0 ? new Set(enabledFilterRaw) : null;
+
+            const modloadersRoot = path.join(process.cwd(), 'modloaders', 'versions');
+            const groups = {
+              'fabric-obfuscated': [],
+              'fabric-deobfuscated': [],
+              'neoforge-obfuscated': [],
+              'neoforge-deobfuscated': [],
+              'forge-legacy': [],
+              'forge-modern': []
+            };
+
+            if (fs.existsSync(modloadersRoot)) {
+              const dirs = fs.readdirSync(modloadersRoot, { withFileTypes: true })
+                .filter(d => d.isDirectory())
+                .map(d => d.name)
+                .sort();
+
+              for (const name of dirs) {
+                const dash = name.lastIndexOf('-');
+                if (dash < 0) continue;
+                const mcVer = name.slice(0, dash);
+                const loader = name.slice(dash + 1);
+
+                if (enabledFilter && !enabledFilter.has(mcVer) && !enabledFilter.has(name)) {
+                  continue;
+                }
+                if (loader === 'fabric' && !enableFabric) continue;
+                if (loader === 'forge' && !enableForge) continue;
+                if (loader === 'neoforge' && !enableNeoforge) continue;
+
+                const parts = mcVer.split('.');
+                const major = parseInt(parts[0], 10);
+                const minor = parseInt(parts[1] || '0', 10);
+                const isDeobf = major >= 26;
+                const isLegacy = major === 1 && minor <= 12;
+
+                if (isDeobf && !enableDeobf) continue;
+                if (!isDeobf && isLegacy && !enableLegacyForge) continue;
+                if (!isDeobf && !isLegacy && !enableModernObf) continue;
+
+                const proj = `:modloaders:${name}`;
+                if (loader === 'fabric') {
+                  groups[isDeobf ? 'fabric-deobfuscated' : 'fabric-obfuscated'].push(proj);
+                } else if (loader === 'neoforge') {
+                  groups[isDeobf ? 'neoforge-deobfuscated' : 'neoforge-obfuscated'].push(proj);
+                } else if (loader === 'forge') {
+                  groups[major === 1 && minor <= 15 ? 'forge-legacy' : 'forge-modern'].push(proj);
+                }
+              }
+            }
+
+            const matrix = Object.entries(groups)
+              .filter(([, list]) => list.length > 0)
+              .map(([group, list]) => ({
+                group,
+                versions: list.join(';'),
+                build_tasks: list.map(p => `${p}:buildAndCollect`).join(' '),
+                publish_tasks: list.map(p => `${p}:publishMods`).join(' ')
+              }));
+
+            console.log(matrix);
+            return JSON.stringify(matrix);
+
+  build:
+    name: Build (${{ matrix.group }})
+    needs: define-matrix
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.define-matrix.outputs.matrix) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: 25
+          distribution: 'microsoft'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: wrapper
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+          cache-cleanup: always
+
+      - name: Build with Gradle
+        run: ./gradlew ${{ matrix.build_tasks }} -Pci.versions="${{ matrix.versions }}" --parallel --no-daemon
+
+      - name: Prune bulky Loom caches before cache save
+        if: always()
+        run: |
+          rm -rf ~/.gradle/caches/essential-loom \
+                 ~/.gradle/caches/fabric-loom \
+                 ~/.gradle/caches/minecraft-codev \
+                 ~/.gradle/caches/paperweight-userdev \
+                 ~/.gradle/caches/*/transforms \
+                 ~/.gradle/daemon \
+                 .gradle/loom-cache \
+                 .gradle/configuration-cache
+
+      - name: Upload batch artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-artifacts-${{ matrix.group }}
+          path: build/libs/
+          retention-days: 7
+
+  collect:
+    name: Collect All Artifacts
+    runs-on: ubuntu-latest
+    needs: build
+    outputs:
+      artifact-name: build-artifacts
+
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: build-artifacts-*
+          path: collected/
+          merge-multiple: true
+
+      - name: Upload combined artifact
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-artifacts
+          path: collected/

@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "${group}.${id}.mixin",
+  "compatibilityLevel": "${java}",
+  "mixins": [
+    "ExampleMixin"
+  ],
+  "client": [
+    "ExampleClientMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
